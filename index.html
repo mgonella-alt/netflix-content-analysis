@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Netflix Catalogue Analysis</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root{color-scheme:light;
+ --page:#f6f7f9;--surface:#ffffff;--ink:#191919;--ink2:#666666;--grid:#e7e7e7;--axis:#c2c2c2;--ring:rgba(11,11,11,.10);
+ --accent:#257de0;--good:#006c10;--bad:#c23435;
+ --s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;--muted:#b9bec7;}
+:root[data-theme="dark"]{color-scheme:dark;
+ --page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ring:rgba(255,255,255,.10);
+ --accent:#338ced;--good:#53c556;--bad:#eb6263;
+ --s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--muted:#4a4f57;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--page);color:var(--ink);line-height:1.45}
+.wrap{max-width:1280px;margin:0 auto;padding:28px 24px 48px}
+header{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-bottom:20px}
+.eyebrow{font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);font-weight:700}
+h1{font-size:1.85rem;font-weight:750;letter-spacing:-.01em;margin:4px 0 6px}
+.lede{color:var(--ink2);max-width:760px}
+.meta{font-size:.8rem;color:var(--ink2);text-align:right}
+.meta a{color:var(--accent)}
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
+.controls label{font-size:.8rem;color:var(--ink2);font-weight:600}
+select,button{font:inherit;font-size:.85rem;color:var(--ink);background:var(--surface);border:1px solid var(--ring);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover,select:hover{border-color:var(--axis)}
+.seg{display:inline-flex;border:1px solid var(--ring);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;border-radius:0;padding:7px 14px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.spacer{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:16px 18px}
+.kpi .l{font-size:.78rem;color:var(--ink2);font-weight:600}
+.kpi .v{font-size:1.9rem;font-weight:750;margin-top:2px;letter-spacing:-.01em}
+.kpi .n{font-size:.78rem;color:var(--ink2);margin-top:2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--ring);border-radius:12px;padding:16px 18px 14px;min-width:0}
+.card.span2{grid-column:span 2}
+.card h2{font-size:1rem;font-weight:700}
+.card .sub{font-size:.82rem;color:var(--ink2);margin:2px 0 10px}
+.card .head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.card .tbtn{font-size:.72rem;padding:4px 9px;white-space:nowrap}
+.cv{position:relative;height:300px}
+.card.tall .cv{height:420px}
+.tbl{display:none;max-height:300px;overflow:auto}
+.card.showtable .tbl{display:block}.card.showtable .cv{display:none}
+table{border-collapse:collapse;width:100%;font-size:.82rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--grid)}
+th{color:var(--ink2);font-weight:600;position:sticky;top:0;background:var(--surface)}
+td.num,th.num{text-align:right}
+.static .tbl{display:block;max-height:420px}
+section.notes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+section.notes .card ul{padding-left:18px;margin-top:8px}
+section.notes .card li{margin:6px 0;font-size:.9rem}
+footer{margin-top:22px;font-size:.78rem;color:var(--ink2);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+@media(max-width:860px){.grid,section.notes{grid-template-columns:1fr}.card.span2{grid-column:auto}.meta{text-align:left}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div>
+  <div class="eyebrow">Entertainment analytics · Streaming</div>
+  <h1>Netflix Catalogue Analysis</h1>
+  <p class="lede">6,232 Netflix titles across five linked tables (titles, countries, categories, cast, directors): catalogue growth, where content comes from, and what it looks like.</p>
+ </div>
+ <div class="meta">Michael Gonella &middot; Data Analytics Portfolio<br>Data: netflix_titles.xlsx (5 sheets)</div>
+</header>
+<div class="controls">
+ <label for="view">Type</label><select id="view"><option value="All titles">All titles</option><option value="Movie">Movie</option><option value="TV Show">TV Show</option></select>
+ <span class="spacer"></span>
+ <div class="seg" role="group" aria-label="Theme"><button id="tLight" aria-pressed="true">Light</button><button id="tDark" aria-pressed="false">Dark</button></div>
+</div>
+<div class="kpis" id="kpis"></div>
+<div class="grid" id="grid"></div>
+<section class="notes">
+ <div class="card"><h2>Key findings</h2><ul><li>The catalogue grew fast: 2,349 titles were added in 2019, 5.2× the 456 added in 2016.</li><li>Movies are 68% of titles; TV shows were about a third of 2019 additions, up from roughly a quarter in 2014.</li><li>The US is linked to 42% of titles; India is a clear second (838 titles).</li><li>41% of titles carry adult ratings (TV-MA, R or NC-17), so the catalogue skews to mature audiences.</li><li>67% of TV shows have only one season, which fits Netflix commissioning many new series and renewing few.</li></ul></div>
+ <div class="card"><h2>Data &amp; method</h2><ul><li>Joined the titles table to its country, category and cast bridge tables on show_id (one-to-many).</li><li>Dropped 4 malformed row(s) whose columns had shifted (type and duration fields held IDs).</li><li>Coerced duration_minutes, duration_seasons and release_year to numeric; parsed date_added.</li><li>Type filter recomputes every chart; running-time and season charts appear only for the relevant type.</li></ul></div>
+</section>
+<footer><span>Built with Python (pandas) and Chart.js &middot; hover any chart for values, or switch it to a table.</span><span></span></footer>
+</div>
+<script>
+const SPEC={"defaultView":"All titles","views":{"All titles":{"kpis":[["Titles","6,232","68% movies"],["Countries","113","US share 42% of titles"],["Added 2019","2,349","vs 456 in 2016"],["Median release year","2016","Oldest 1925"]],"charts":[{"type":"bar","title":"Titles added to Netflix by year","sub":"2020 covers January only, so it is partial","labels":["2014","2015","2016","2017","2018","2019","2020"],"series":[{"name":"Movie","data":[19.0,58.0,264.0,912.0,1289.0,1546.0,147.0],"slot":0},{"name":"TV Show","data":[6.0,32.0,192.0,387.0,492.0,803.0,37.0],"slot":1}],"fmt":"int","stacked":true,"span":2},{"type":"hbar","title":"Top 10 production countries","sub":"Titles can list several countries","labels":["United States","India","United Kingdom","Canada","France","Japan","Spain","South Korea","Germany","Mexico"],"series":[{"name":"Titles","data":[2608.0,838.0,600.0,318.0,271.0,231.0,178.0,162.0,151.0,129.0]}],"fmt":"int"},{"type":"hbar","title":"Top 10 genres / categories","sub":"Netflix 'listed_in' tags","labels":["International Movies","Dramas","Comedies","International TV Shows","Documentaries","TV Dramas","Action & Adventure","Independent Movies","TV Comedies","Thrillers"],"series":[{"name":"Titles","data":[1927.0,1623.0,1112.0,1001.0,667.0,599.0,597.0,552.0,436.0,392.0]}],"fmt":"int"},{"type":"bar","title":"Movie running time","sub":"Median 98 minutes","labels":["<60","60–79","80–89","90–99","100–109","110–119","120–149","150+"],"series":[{"name":"Movies","data":[329.0,457.0,574.0,938.0,668.0,438.0,667.0,192.0]}],"fmt":"int","xTitle":"Minutes"},{"type":"bar","title":"TV show length","sub":"67% of shows have a single season","labels":["1","2","3","4","5","6+"],"series":[{"name":"Shows","data":[1321.0,304.0,158.0,61.0,46.0,79.0]}],"fmt":"int","xTitle":"Seasons"},{"type":"hbar","title":"Most frequent cast members","sub":"Number of titles","labels":["Anupam Kher","Shah Rukh Khan","Naseeruddin Shah","Om Puri","Akshay Kumar","Yuki Kaji","Paresh Rawal","Takahiro Sakurai","Amitabh Bachchan","Boman Irani"],"series":[{"name":"Titles","data":[33.0,30.0,27.0,27.0,26.0,26.0,25.0,25.0,24.0,23.0]}],"fmt":"int"},{"type":"hbar","title":"Content ratings","sub":"Mature audiences dominate","labels":["TV-MA","TV-14","TV-PG","R","PG-13","NR","PG","TV-Y7","TV-G","TV-Y"],"series":[{"name":"Titles","data":[2026.0,1698.0,700.0,508.0,286.0,218.0,184.0,169.0,149.0,143.0]}],"fmt":"int"},{"type":"bar","title":"Release decade","sub":"When the catalogue was originally released","labels":["1950s","1960s","1970s","1980s","1990s","2000s","2010s","2020s"],"series":[{"name":"Titles","data":[6.0,21.0,56.0,89.0,191.0,625.0,5204.0,25.0]}],"fmt":"int","span":2}]},"Movie":{"kpis":[["Titles","4,263","100% movies"],["Countries","107","US share 45% of titles"],["Added 2019","1,546","vs 264 in 2016"],["Median release year","2016","Oldest 1942"]],"charts":[{"type":"bar","title":"Titles added to Netflix by year","sub":"2020 covers January only, so it is partial","labels":["2014","2015","2016","2017","2018","2019","2020"],"series":[{"name":"Movie","data":[19.0,58.0,264.0,912.0,1289.0,1546.0,147.0],"slot":0}],"fmt":"int","stacked":true,"span":2},{"type":"hbar","title":"Top 10 production countries","sub":"Titles can list several countries","labels":["United States","India","United Kingdom","Canada","France","Spain","Germany","Hong Kong","China","Mexico"],"series":[{"name":"Titles","data":[1922.0,783.0,377.0,211.0,201.0,133.0,126.0,93.0,84.0,84.0]}],"fmt":"int"},{"type":"hbar","title":"Top 10 genres / categories","sub":"Netflix 'listed_in' tags","labels":["International Movies","Dramas","Comedies","Documentaries","Action & Adventure","Independent Movies","Thrillers","Children & Family Movies","Romantic Movies","Stand-Up Comedy"],"series":[{"name":"Titles","data":[1927.0,1623.0,1112.0,667.0,597.0,552.0,392.0,378.0,376.0,281.0]}],"fmt":"int"},{"type":"bar","title":"Movie running time","sub":"Median 98 minutes","labels":["<60","60–79","80–89","90–99","100–109","110–119","120–149","150+"],"series":[{"name":"Movies","data":[329.0,457.0,574.0,938.0,668.0,438.0,667.0,192.0]}],"fmt":"int","xTitle":"Minutes"},{"type":"hbar","title":"Content ratings","sub":"Mature audiences dominate","labels":["TV-MA","TV-14","R","TV-PG","PG-13","NR","PG","TV-G","TV-Y7","TV-Y"],"series":[{"name":"Titles","data":[1347.0,1038.0,506.0,431.0,286.0,202.0,183.0,80.0,69.0,41.0]}],"fmt":"int"},{"type":"bar","title":"Release decade","sub":"When the catalogue was originally released","labels":["1950s","1960s","1970s","1980s","1990s","2000s","2010s","2020s"],"series":[{"name":"Titles","data":[6.0,18.0,52.0,82.0,165.0,512.0,3409.0,6.0]}],"fmt":"int","span":2}]},"TV Show":{"kpis":[["Titles","1,969","0% movies"],["Countries","59","US share 35% of titles"],["Added 2019","803","vs 192 in 2016"],["Median release year","2017","Oldest 1925"]],"charts":[{"type":"bar","title":"Titles added to Netflix by year","sub":"2020 covers January only, so it is partial","labels":["2014","2015","2016","2017","2018","2019","2020"],"series":[{"name":"TV Show","data":[6.0,32.0,192.0,387.0,492.0,803.0,37.0],"slot":1}],"fmt":"int","stacked":true,"span":2},{"type":"hbar","title":"Top 10 production countries","sub":"Titles can list several countries","labels":["United States","United Kingdom","Japan","South Korea","Canada","France","Taiwan","India","Australia","Spain"],"series":[{"name":"Titles","data":[686.0,223.0,156.0,116.0,107.0,70.0,65.0,55.0,50.0,45.0]}],"fmt":"int"},{"type":"hbar","title":"Top 10 genres / categories","sub":"Netflix 'listed_in' tags","labels":["International TV Shows","TV Dramas","TV Comedies","Crime TV Shows","Kids' TV","Docuseries","Romantic TV Shows","British TV Shows","Reality TV","Korean TV Shows"],"series":[{"name":"Titles","data":[1001.0,599.0,436.0,363.0,328.0,279.0,278.0,210.0,153.0,132.0]}],"fmt":"int"},{"type":"bar","title":"TV show length","sub":"67% of shows have a single season","labels":["1","2","3","4","5","6+"],"series":[{"name":"Shows","data":[1321.0,304.0,158.0,61.0,46.0,79.0]}],"fmt":"int","xTitle":"Seasons"},{"type":"hbar","title":"Content ratings","sub":"Mature audiences dominate","labels":["TV-MA","TV-14","TV-PG","TV-Y","TV-Y7","TV-G","TV-Y7-FV","NR","R","G"],"series":[{"name":"Titles","data":[679.0,660.0,269.0,102.0,100.0,69.0,68.0,16.0,2.0,1.0]}],"fmt":"int"},{"type":"bar","title":"Release decade","sub":"When the catalogue was originally released","labels":["1960s","1970s","1980s","1990s","2000s","2010s","2020s"],"series":[{"name":"Titles","data":[3.0,4.0,7.0,26.0,113.0,1795.0,19.0]}],"fmt":"int","span":2}]}}};
+const SLOTS=['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'];
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const charts={};
+function fmt(v,f){if(v===null||v===undefined||Number.isNaN(v))return '–';
+ const a=Math.abs(v);
+ const short=(x,p)=>a>=1e9?(x/1e9).toFixed(1)+'bn':a>=1e6?(x/1e6).toFixed(1)+'m':a>=1e4?(x/1e3).toFixed(0)+'k':x.toLocaleString('en-GB',{maximumFractionDigits:p});
+ switch(f){case 'gbp':return '£'+short(v,0);case 'usd':return '$'+short(v,0);case 'eur':return '€'+short(v,0);
+  case 'usdm':return '$'+v.toLocaleString('en-GB',{maximumFractionDigits:0})+'m';
+  case 'pct':return v.toLocaleString('en-GB',{maximumFractionDigits:1})+'%';
+  case 'dec1':return v.toLocaleString('en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});
+  case 'dec2':return v.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+  case 'gbpf':return '£'+Math.round(v).toLocaleString('en-GB');case 'usdf':return '$'+Math.round(v).toLocaleString('en-GB');case 'eurf':return '€'+Math.round(v).toLocaleString('en-GB');
+  case 'int':return Math.round(v).toLocaleString('en-GB');
+  case 'year':return String(v);
+  default:return short(v,1);}}
+function colorFor(c,i,s){if(s.color==='muted')return css('--muted');const k=(s.slot!==undefined?s.slot:i);return css(SLOTS[k%8]);}
+function esc(s){return String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
+function tableHTML(c){
+ if(c.type==='table'){let h='<table><thead><tr>'+c.columns.map((k,j)=>`<th class="${c.colfmt&&c.colfmt[j]&&c.colfmt[j]!=='text'?'num':''}">${esc(k)}</th>`).join('')+'</tr></thead><tbody>';
+  c.rows.forEach(r=>{h+='<tr>'+r.map((v,j)=>{const f=c.colfmt?c.colfmt[j]:'text';return f&&f!=='text'?`<td class="num">${fmt(v,f)}</td>`:`<td>${esc(v)}</td>`}).join('')+'</tr>'});return h+'</tbody></table>';}
+ if(c.type==='scatter'){let h=`<table><thead><tr><th>${esc(c.pointLabel||'Point')}</th><th class="num">${esc(c.xTitle||'x')}</th><th class="num">${esc(c.yTitle||'y')}</th></tr></thead><tbody>`;
+  c.series.forEach(s=>s.points.forEach(p=>{h+=`<tr><td>${esc(p.label||s.name)}</td><td class="num">${fmt(p.x,c.xfmt)}</td><td class="num">${fmt(p.y,c.fmt)}</td></tr>`}));return h+'</tbody></table>';}
+ let h='<table><thead><tr><th>'+esc(c.catTitle||'')+'</th>'+c.series.map(s=>`<th class="num">${esc(s.name)}</th>`).join('')+'</tr></thead><tbody>';
+ c.labels.forEach((l,i)=>{h+=`<tr><td>${esc(l)}</td>`+c.series.map(s=>`<td class="num">${fmt(s.data[i],c.fmt)}</td>`).join('')+'</tr>'});return h+'</tbody></table>';}
+function build(c,el){
+ const grid=css('--grid'),ink2=css('--ink2'),axis=css('--axis'),surface=css('--surface');
+ const horiz=c.type==='hbar', stacked=!!c.stacked, multi=(c.series||[]).length>1;
+ let type=c.type==='hbar'||c.type==='bar'?'bar':c.type;
+ const ds=(c.series||[]).map((s,i)=>{const col=colorFor(c,i,s);
+  if(type==='scatter')return{label:s.name,data:s.points,backgroundColor:col+'cc',borderColor:surface,borderWidth:1,pointRadius:c.r||4.5,pointHoverRadius:7};
+  if(type==='line')return{label:s.name,data:s.data,borderColor:col,backgroundColor:col,borderWidth:2,pointRadius:c.points===false?0:(c.labels.length>40?0:3),pointHoverRadius:5,tension:0,spanGaps:true,fill:false};
+  return{label:s.name,data:s.data,backgroundColor:s.colors?s.colors.map(k=>k==='muted'?css('--muted'):css(SLOTS[k%8])):col,borderRadius:stacked?0:4,borderSkipped:horiz?'left':'bottom',borderColor:surface,borderWidth:stacked?{top:horiz?0:2,right:horiz?2:0}:0,maxBarThickness:c.thick||28,categoryPercentage:.78,barPercentage:multi&&!stacked?.92:.8};});
+ const valAxis={grid:{color:grid,drawTicks:false},border:{display:false},ticks:{color:ink2,padding:6,precision:(c.fmt==='int'?0:undefined),callback:v=>fmt(v,c.fmt)},stacked,beginAtZero:c.zero!==false,title:{display:!!c.yTitle,text:c.yTitle||'',color:ink2}};
+ if(c.yMax!==undefined)valAxis.max=c.yMax; if(c.yMin!==undefined)valAxis.min=c.yMin;
+ const catAxis={grid:{display:false},border:{color:axis},ticks:{color:ink2,autoSkip:!horiz&&c.labels&&c.labels.length>14,maxRotation:0,font:{size:11}},stacked,title:{display:!!c.xTitle&&type!=='scatter',text:c.xTitle||'',color:ink2}};
+ let scales=horiz?{x:valAxis,y:catAxis}:{x:catAxis,y:valAxis};
+ if(type==='scatter'){scales={x:{type:'linear',grid:{color:grid},border:{display:false},ticks:{color:ink2,callback:v=>fmt(v,c.xfmt)},title:{display:true,text:c.xTitle,color:ink2},min:c.xMin,max:c.xMaxV},y:{grid:{color:grid},border:{display:false},ticks:{color:ink2,callback:v=>fmt(v,c.fmt)},title:{display:true,text:c.yTitle,color:ink2},min:c.yMin,max:c.yMax}};}
+ if(c.type==='line'&&c.yMin!==undefined)scales.y.beginAtZero=false;
+ const cfg={type,data:{labels:c.labels,datasets:ds},options:{indexAxis:horiz?'y':'x',maintainAspectRatio:false,animation:{duration:350},
+  interaction:type==='line'?{mode:'index',intersect:false}:{mode:'nearest',intersect:type==='scatter'},
+  plugins:{legend:{display:multi||!!c.legend,position:'top',align:'start',labels:{color:ink2,boxWidth:10,boxHeight:10,useBorderRadius:true,borderRadius:2,font:{size:12}}},
+   tooltip:{backgroundColor:css('--ink'),titleColor:css('--surface'),bodyColor:css('--surface'),padding:10,cornerRadius:8,
+    callbacks:{label:ctx=>{if(type==='scatter'){const p=ctx.raw;return (p.label?p.label+': ':'')+`${c.xTitle} ${fmt(p.x,c.xfmt)}, ${c.yTitle} ${fmt(p.y,c.fmt)}`;}
+     return (multi?ctx.dataset.label+': ':'')+fmt(horiz?ctx.parsed.x:ctx.parsed.y,c.fmt)+(c.suffix||'');}}}},scales}};
+ if(type==='line')cfg.options.plugins.tooltip.callbacks.title=items=>items[0].label;
+ return new Chart(el,cfg);}
+let current=SPEC.defaultView;
+function render(){const v=SPEC.views[current];
+ document.getElementById('kpis').innerHTML=v.kpis.map(k=>`<div class="kpi"><div class="l">${esc(k[0])}</div><div class="v">${esc(k[1])}</div><div class="n">${esc(k[2]||'')}</div></div>`).join('');
+ Object.values(charts).forEach(ch=>ch.destroy());
+ const g=document.getElementById('grid');g.innerHTML='';
+ v.charts.forEach((c,i)=>{const d=document.createElement('div');d.className='card'+(c.span===2?' span2':'')+(c.tall?' tall':'')+(c.type==='table'?' static':'');
+  d.innerHTML=`<div class="head"><div><h2>${esc(c.title)}</h2><div class="sub">${esc(c.sub||'')}</div></div>${c.type==='table'?'':'<button class="tbtn" aria-pressed="false">Table</button>'}</div>`+(c.type==='table'?'':'<div class="cv"><canvas role="img" aria-label="'+esc(c.title)+'"></canvas></div>')+`<div class="tbl">${tableHTML(c)}</div>`;
+  g.appendChild(d);
+  if(c.type==='hbar'&&c.labels.length>12)d.querySelector('.cv').style.height=Math.max(300,c.labels.length*19+60)+'px';
+  if(c.type!=='table'){charts[i]=build(c,d.querySelector('canvas'));
+   const b=d.querySelector('.tbtn');b.onclick=()=>{const on=d.classList.toggle('showtable');b.textContent=on?'Chart':'Table';b.setAttribute('aria-pressed',on)};}});}
+function setTheme(t){document.documentElement.dataset.theme=t;document.getElementById('tLight').setAttribute('aria-pressed',t==='light');document.getElementById('tDark').setAttribute('aria-pressed',t==='dark');
+ try{localStorage.setItem('mg-theme',t)}catch(e){} render();}
+document.getElementById('tLight').onclick=()=>setTheme('light');document.getElementById('tDark').onclick=()=>setTheme('dark');
+const sel=document.getElementById('view');if(sel)sel.onchange=e=>{current=e.target.value;render();};
+let t0='light';try{t0=localStorage.getItem('mg-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){}
+setTheme(t0);
+</script>
+</body>
+</html>
